@@ -15,15 +15,11 @@ permissions:
 jobs:
   ci:
     runs-on: ${{ matrix.os }}
-    # dependabot-created PRs cant see any secrets, so this workflow wont work anyway https://github.com/dependabot/dependabot-core/issues/3253
-    if: ${{ github.actor != 'dependabot[bot]' }}
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - macOS-latest
-          - windows-latest
+        # dependabot runs only on ubuntu, every other actor runs on all three
+        os: ${{ github.actor == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "macOS-latest", "windows-latest"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
