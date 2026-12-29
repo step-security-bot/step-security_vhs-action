@@ -1,0 +1,23 @@
+name: 'VHS Action'
+author: step-security
+description: 'Run VHS to render terminal videos'
+branding:
+  icon: film
+  color: purple
+inputs:
+  version:
+    description: VHS version (v2 or later)
+    default: latest
+  path:
+    description: 'The tape file path'
+    default: ''
+  token:
+    description: Used to pull VHS from Github
+    default: ${{ github.token }}
+  install-fonts:
+    description: Install extra fonts
+    default: 'false'
+
+runs:
+  using: 'node24'
+  main: 'dist/index.js'

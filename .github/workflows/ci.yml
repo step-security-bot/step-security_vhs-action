@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - 'main'
+  pull_request:
+    branches:
+      - 'main'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # dependabot runs only on ubuntu, every other actor runs on all three
+        os: ${{ github.actor == 'dependabot[bot]' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "macOS-latest", "windows-latest"]') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ./
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: vhs -h
+        if: ${{ matrix.os != 'windows-latest' }}
+      - run: vhs.exe -h
+        if: ${{ matrix.os == 'windows-latest' }}
+      - name: List Fonts - Ubuntu
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        run: fc-list | sort
+      - name: List Fonts - MacOS
+        if: ${{ matrix.os == 'macOS-latest' }}
+        run: system_profiler SPFontsDataType | grep -E 'Location:|Full Name:'
+      - name: List Fonts - Windows
+        if: ${{ matrix.os == 'windows-latest' }}
+        shell: pwsh
+        run: |
+          [System.Reflection.Assembly]::LoadWithPartialName("System.Drawing")
+          (New-Object System.Drawing.Text.InstalledFontCollection).Families
+
+  fonts:
+    runs-on: ubuntu-latest
+    # dependabot-created PRs cant see any secrets, so this workflow wont work anyway https://github.com/dependabot/dependabot-core/issues/3253
+    if: ${{ github.actor != 'dependabot[bot]' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ./
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          install-fonts: true
+      - name: List Fonts - Ubuntu
+        run: fc-list | sort
