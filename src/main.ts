@@ -17,12 +17,11 @@ async function run(): Promise<void> {
     // Fail fast if file does not exist.
     if (filePath) {
       if (!fs.existsSync(filePath)) {
-        core.error(`File ${filePath} does not exist`)
-      } else {
-        // Check that `filePath` is a file, and that we can read it.
-        fs.accessSync(filePath, fs.constants.F_OK)
-        fs.accessSync(filePath, fs.constants.R_OK)
+        throw new Error(`File ${filePath} does not exist`)
       }
+      // Check that `filePath` is a file, and that we can read it.
+      fs.accessSync(filePath, fs.constants.F_OK)
+      fs.accessSync(filePath, fs.constants.R_OK)
     }
 
     await fonts.install()
@@ -41,7 +40,9 @@ async function run(): Promise<void> {
 
     if (filePath) {
       core.info('Running VHS')
-      await exec.exec(`${bin} ${filePath}`)
+      // Pass the path as a single argument, so spaces or flags in it are not
+      // split into separate vhs arguments.
+      await exec.exec(bin, [filePath])
     }
   } catch (error) {
     if (error instanceof Error) core.setFailed(error.message)

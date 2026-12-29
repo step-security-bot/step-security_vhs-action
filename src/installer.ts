@@ -4,6 +4,7 @@ import * as path from 'path'
 import * as core from '@actions/core'
 import * as github from '@actions/github'
 import * as tc from '@actions/tool-cache'
+import {verifyChecksum} from './checksum'
 
 const cacheName = 'vhs'
 
@@ -138,6 +139,27 @@ export async function install(version: string): Promise<string> {
     accept: 'application/octet-stream'
   })
   core.debug(`Downloaded to ${dlPath}`)
+
+  const checksumsAsset = release.assets.find(
+    asset => asset.name === 'checksums.txt'
+  )
+  if (checksumsAsset) {
+    const checksumsPath = await tc.downloadTool(
+      checksumsAsset.url,
+      '',
+      `token ${token}`,
+      {accept: 'application/octet-stream'}
+    )
+    await verifyChecksum(
+      dlPath,
+      archiveName,
+      fs.readFileSync(checksumsPath, 'utf8')
+    )
+  } else {
+    core.warning(
+      `No checksums.txt found for VHS ${version}, skipping verification`
+    )
+  }
 
   core.info('Extracting VHS...')
   let extPath: string

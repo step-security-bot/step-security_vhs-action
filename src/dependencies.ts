@@ -6,6 +6,7 @@ import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 import * as github from '@actions/github'
 import * as httpm from '@actions/http-client'
+import {verifyChecksum} from './checksum'
 
 export async function install(): Promise<void> {
   core.info(`Installing dependencies...`)
@@ -73,6 +74,11 @@ export function findBtbNAsset(
   return candidates[0].browser_download_url
 }
 
+// BtbN publishes a `checksums.sha256` next to every build.
+export function findChecksumsUrl(assets: ReleaseAsset[]): string | undefined {
+  return assets.find(a => a.name === 'checksums.sha256')?.browser_download_url
+}
+
 // Directory holding the ffmpeg binaries, which is `bin` for the BtbN builds and
 // the extracted directory itself for the macOS builds.
 export function ffmpegBinDir(dir: string): string {
@@ -113,6 +119,7 @@ export async function installLatestFfmpeg(): Promise<string> {
 
   const flags: string[] = []
   let url: string | undefined
+  let checksumsUrl: string | undefined
   const version = 'latest'
   let release
   let extract: (
@@ -129,6 +136,7 @@ export async function installLatestFfmpeg(): Promise<string> {
         repo: 'FFmpeg-Builds'
       })
       url = findBtbNAsset(release.data.assets, 'linux', '.tar.xz')
+      checksumsUrl = findChecksumsUrl(release.data.assets)
       extract = tc.extractTar
       flags.push('xJ', '--strip-components=1')
       break
@@ -140,6 +148,7 @@ export async function installLatestFfmpeg(): Promise<string> {
         repo: 'FFmpeg-Builds'
       })
       url = findBtbNAsset(release.data.assets, 'win', '.zip')
+      checksumsUrl = findChecksumsUrl(release.data.assets)
       extract = tc.extractZip
       break
     }
@@ -163,6 +172,18 @@ export async function installLatestFfmpeg(): Promise<string> {
   if (url) {
     const dlPath = await tc.downloadTool(url)
     core.debug(`Downloaded ffmpeg to ${dlPath}`)
+    if (checksumsUrl) {
+      const checksumsPath = await tc.downloadTool(checksumsUrl)
+      const assetName = decodeURIComponent(url.split('/').pop() ?? '')
+      await verifyChecksum(
+        dlPath,
+        assetName,
+        fs.readFileSync(checksumsPath, 'utf8')
+      )
+    } else {
+      // evermeet.cx only publishes detached PGP signatures, not checksums.
+      core.warning('No checksums found for ffmpeg, skipping verification')
+    }
     const cachePath = await tc.cacheDir(
       // The zip builds are not stripped like the tarballs, so the binaries can
       // sit one directory deeper than the archive root.
